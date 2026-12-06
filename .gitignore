@@ -1,0 +1,23 @@
+# Secrets & env
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node / Vite / Extension builds
+node_modules/
+extension/dist/
+extension/dist-chromium/
+extension/dist-firefox/
+extension/releases/
+_site/
+*.log
+
+# OS / Editor
+.DS_Store
+.vscode/

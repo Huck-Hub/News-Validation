@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>News Validator — Hybrid AI Fact-Checker & X-Ray Extension</title>
+    <style>
+      :root {
+        --bg: #121316;
+        --surface: #1a1c21;
+        --card: #0e0f12;
+        --border: #2b2f38;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --good: #34c759;
+        --warn: #f59e0b;
+        --bad: #ef4444;
+        --framing: #a855f7;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: radial-gradient(circle at 50% -10%, #242938 0%, var(--bg) 52%);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        min-height: 100vh;
+      }
+      .wrap {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 48px 20px 80px;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 40px;
+      }
+      .eyebrow {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--good);
+        background: rgba(52, 199, 89, 0.12);
+        border: 1px solid rgba(52, 199, 89, 0.3);
+        padding: 5px 14px;
+        border-radius: 999px;
+        margin-bottom: 14px;
+      }
+      h1 {
+        font-size: clamp(28px, 5vw, 44px);
+        margin: 0 0 12px;
+      }
+      .sub {
+        color: var(--muted);
+        max-width: 640px;
+        margin: 0 auto;
+        line-height: 1.6;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+        margin: 32px 0;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 22px;
+      }
+      .card h2,
+      .card h3 {
+        margin: 0 0 10px;
+        font-size: 18px;
+      }
+      .card p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 16px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--text);
+        font-weight: 600;
+        font-size: 14px;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .btn:hover {
+        border-color: var(--good);
+      }
+      .btn--primary {
+        background: #166534;
+        border-color: var(--good);
+        color: #fff;
+      }
+      .tabs {
+        display: inline-flex;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 4px;
+        margin-bottom: 14px;
+      }
+      .tab {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 7px 16px;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tab.active {
+        background: var(--surface);
+        color: #fff;
+      }
+      input,
+      textarea {
+        width: 100%;
+        background: var(--card);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 14px;
+        font-family: inherit;
+      }
+      textarea {
+        min-height: 110px;
+        resize: vertical;
+      }
+      .api-bar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 14px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .api-bar input {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+      #resultBox {
+        margin-top: 22px;
+        display: none;
+      }
+      .score-head {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 16px;
+      }
+      .orb {
+        width: 76px;
+        height: 76px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        font-weight: 800;
+        flex-shrink: 0;
+        border: 2px solid var(--border);
+      }
+      .orb--good {
+        background: rgba(52, 199, 89, 0.16);
+        border-color: var(--good);
+        color: var(--good);
+      }
+      .orb--warn {
+        background: rgba(245, 158, 11, 0.16);
+        border-color: var(--warn);
+        color: var(--warn);
+      }
+      .orb--bad {
+        background: rgba(239, 68, 68, 0.16);
+        border-color: var(--bad);
+        color: var(--bad);
+      }
+      .pill {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        margin: 0 6px 6px 0;
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .xray-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--warn);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-top: 10px;
+      }
+      .xray-card--corroborated {
+        border-left-color: var(--good);
+      }
+      .xray-card--contradicted {
+        border-left-color: var(--bad);
+      }
+      .xray-card--framing {
+        border-left-color: var(--framing);
+      }
+      .error {
+        color: var(--bad);
+        font-size: 13px;
+        margin-top: 10px;
+      }
+      code {
+        background: var(--card);
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <span class="eyebrow">Hybrid Groq + Gemini Grounded Pipeline</span>
+        <h1>News Validator &amp; X-Ray Highlighter</h1>
+        <p class="sub">
+          Multi-stage AI news verification with live cross-source checking, omitted context detection,
+          headline-vs-body checks, and inline X-Ray claim highlighting across Firefox, Chrome, Edge,
+          Brave, and Opera.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>Try Live Web Validator</h2>
+        <div class="api-bar">
+          <span>API:</span>
+          <input id="apiUrlInput" type="url" placeholder="https://news-validator-api.onrender.com/api" />
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" id="tabUrl" type="button">Article URL</button>
+          <button class="tab" id="tabText" type="button">Paste Text</button>
+        </div>
+
+        <div id="urlPanel">
+          <input id="urlInput" type="url" placeholder="https://www.reuters.com/..." />
+        </div>
+        <div id="textPanel" style="display: none">
+          <textarea id="textInput" placeholder="Paste article paragraphs or a social media claim (80+ chars)..."></textarea>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn--primary" id="validateBtn" type="button">Run Hybrid Validation</button>
+        </div>
+        <div id="statusMsg" class="error"></div>
+
+        <div id="resultBox"></div>
+      </section>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Firefox Extension (.xpi)</h3>
+          <p>
+            Manifest V3 Gecko build with automatic X-Ray inline highlighting on articles.
+            Load temporarily via <code>about:debugging#/runtime/this-firefox</code>, or sign on
+            <code>addons.mozilla.org</code> for permanent 1-click install.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="./downloads/news-validator-firefox.xpi" download>
+              Download Firefox (.xpi)
+            </a>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Chrome / Edge / Brave / Opera (.zip)</h3>
+          <p>
+            Clean Chromium Manifest V3 build. Unzip and load unpacked via
+            <code>chrome://extensions</code> (or <code>edge://extensions</code>) with Developer Mode enabled.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="./downloads/news-validator-chromium.zip" download>
+              Download Chromium (.zip)
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const DEFAULT_API = "https://news-validator-api.onrender.com/api";
+      const apiInput = document.getElementById("apiUrlInput");
+      const savedApi = localStorage.getItem("nv_api_base_url") || DEFAULT_API;
+      apiInput.value = savedApi;
+      apiInput.addEventListener("change", () => {
+        localStorage.setItem("nv_api_base_url", apiInput.value.trim().replace(/\/+$/, ""));
+      });
+
+      let mode = "url";
+      const tabUrl = document.getElementById("tabUrl");
+      const tabText = document.getElementById("tabText");
+      const urlPanel = document.getElementById("urlPanel");
+      const textPanel = document.getElementById("textPanel");
+      const statusMsg = document.getElementById("statusMsg");
+      const resultBox = document.getElementById("resultBox");
+
+      tabUrl.onclick = () => {
+        mode = "url";
+        tabUrl.classList.add("active");
+        tabText.classList.remove("active");
+        urlPanel.style.display = "block";
+        textPanel.style.display = "none";
+      };
+      tabText.onclick = () => {
+        mode = "text";
+        tabText.classList.add("active");
+        tabUrl.classList.remove("active");
+        urlPanel.style.display = "none";
+        textPanel.style.display = "block";
+      };
+
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderResult(data) {
+        const score = Math.round(Number(data.score || 0));
+        const orbClass = score >= 75 ? "orb--good" : score >= 50 ? "orb--warn" : "orb--bad";
+        const badges = (data.badges || []).map((b) => `<span class="pill">${esc(b)}</span>`).join("");
+        const xrays = (data.details?.xray_highlights || [])
+          .map(
+            (x) => `
+          <div class="xray-card xray-card--${esc(x.status)}">
+            <strong>${esc(x.label)}</strong> (${esc(x.confidence)}%)<br/>
+            <em>“${esc(x.quote)}”</em>
+            <p style="margin:6px 0 0">${esc(x.explanation)}</p>
+          </div>`,
+          )
+          .join("");
+        const sources = (data.details?.sources || [])
+          .map(
+            (s) =>
+              `<li><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">${esc(s.title || s.label)}</a> — ${esc(s.label)}</li>`,
+          )
+          .join("");
+
+        resultBox.style.display = "block";
+        resultBox.innerHTML = `
+          <div class="score-head">
+            <div class="orb ${orbClass}">${score}%</div>
+            <div>
+              <h3 style="margin:0 0 6px">${esc(data.details?.original?.title || data.verdict || "Validation Result")}</h3>
+              <div>${badges}</div>
+            </div>
+          </div>
+          <p>${esc(data.summary)}</p>
+          ${xrays ? `<h3 style="margin-top:18px">X-Ray Claim Highlights</h3>${xrays}` : ""}
+          ${sources ? `<h3 style="margin-top:18px">Evidence Sources</h3><ul style="padding-left:18px;color:#9ca3af">${sources}</ul>` : ""}
+        `;
+      }
+
+      document.getElementById("validateBtn").onclick = async () => {
+        statusMsg.textContent = "";
+        resultBox.style.display = "none";
+        const base = (apiInput.value.trim() || DEFAULT_API).replace(/\/+$/, "");
+        const endpoint = mode === "url" ? `${base}/validate` : `${base}/validate/text`;
+        const body =
+          mode === "url"
+            ? { url: document.getElementById("urlInput").value.trim() }
+            : { text: document.getElementById("textInput").value.trim() };
+
+        statusMsg.style.color = "#9ca3af";
+        statusMsg.textContent = "Running hybrid Groq + Gemini verification (first call may wake Render)...";
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data?.detail?.error || data?.detail || "Validation failed");
+          }
+          statusMsg.textContent = "";
+          renderResult(data);
+        } catch (err) {
+          statusMsg.style.color = "#ef4444";
+          statusMsg.textContent = err.message || "Request failed";
+        }
+      };
+
+      // Support ?report=<id> shareable links backed by MongoDB + Render
+      const reportId = new URLSearchParams(location.search).get("report");
+      if (reportId) {
+        const base = (apiInput.value.trim() || DEFAULT_API).replace(/\/+$/, "");
+        fetch(`${base}/reports/${encodeURIComponent(reportId)}`)
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Report not found"))))
+          .then(renderResult)
+          .catch((e) => {
+            statusMsg.textContent = e.message;
+          });
+      }
+    </script>
+  </body>
+</html>
